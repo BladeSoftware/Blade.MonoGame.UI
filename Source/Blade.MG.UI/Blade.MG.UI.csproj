@@ -7,7 +7,7 @@
 
     <PackageId>BladeSoftware.MonoGame.UI</PackageId>
     <Title>MonoGame UI Library</Title>
-    <PackageVersion>1.0.3</PackageVersion>
+    <PackageVersion>1.0.4</PackageVersion>
     <Company>Blade Software</Company>
     <Description>MonoGame UI Library with templateable controls</Description>
     <Copyright>Copyright (c) Blade Software 2023</Copyright>
@@ -45,7 +45,7 @@
 
   <!-- Release builds (e.g. for packing/publishing) consume Blade.MG.Core from NuGet -->
   <ItemGroup Condition="'$(Configuration)' == 'Release'">
-    <PackageReference Include="BladeSoftware.MonoGame.Core" Version="1.0.8" />
+    <PackageReference Include="BladeSoftware.MonoGame.Core" Version="1.0.9" />
   </ItemGroup>
 
   <!-- Debug builds reference the local sibling project directly, for easier day-to-day development -->

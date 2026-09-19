@@ -256,7 +256,36 @@ namespace Blade.MG.UI
 
         public T Find<T>() where T : UIWindow
         {
-            return (T)uiWindows.Values.FirstOrDefault(p => p.GetType() == typeof(T));
+            var found = uiWindows.Values.FirstOrDefault(p => p.GetType() == typeof(T));
+            if (found != null)
+            {
+                return (T)found;
+            }
+
+            // Not applied yet - Add()/Clear() only enqueue UITasks, which are only inserted
+            // into uiWindows inside HandleTaskQueue() at the top of the next Update(). Callers
+            // that Add a window and then immediately Find<T>() it in the same frame (before any
+            // Update() has run) would otherwise get null, so fall back to scanning the pending
+            // queue for a not-yet-removed Add task matching T. ConcurrentQueue enumeration takes
+            // a point-in-time snapshot, so this is safe even while other threads enqueue tasks.
+            UIWindow pending = null;
+            foreach (var task in uiTaskQueue)
+            {
+                if (task.TaskType == UITaskType.Add && task.Window?.GetType() == typeof(T))
+                {
+                    pending = task.Window;
+                }
+                else if (task.TaskType == UITaskType.Remove && task.Window == pending)
+                {
+                    pending = null;
+                }
+                else if (task.TaskType == UITaskType.Clear)
+                {
+                    pending = null;
+                }
+            }
+
+            return (T)pending;
         }
 
         public T Remove<T>() where T : UIWindow
