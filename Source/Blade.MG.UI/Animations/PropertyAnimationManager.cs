@@ -60,6 +60,10 @@ namespace Blade.MG.UI.Animations
         // absolute value, to stay isolated from whatever else in the same test run also animates).
         public static int ActiveCount => active.Count;
 
+        // Whether there's an entry for this binding. Goes through all of them rather than looking
+        // it up, so that it also finds one that a lookup would miss (see `active`).
+        internal static bool IsTracked(object binding) => active.Keys.Any(key => ReferenceEquals(key, binding));
+
         /// <summary>
         /// Idempotent - safe to call every frame with the same target. No-ops if already
         /// animating toward (or already at rest at) <paramref name="target"/>; otherwise starts

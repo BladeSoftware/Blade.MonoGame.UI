@@ -351,10 +351,9 @@ namespace Blade.MG.UI.Renderer
 
         public void DrawTexture(Texture2D texture, Rectangle rectangle, TextureLayout textureLayout, Vector2 scale, Rectangle? clippingRect = null)
         {
-            //var viewport = GraphicsDevice.Viewport;
-            //Matrix projection = Matrix.CreateOrthographicOffCenter(0, viewport.Width, viewport.Height, 0, 0, 1);
-
-            Matrix projection = Matrix.CreateOrthographicOffCenter(0, BackBufferBounds.Width, BackBufferBounds.Height, 0, 0, 1);
+            // The viewport rather than the back buffer: a cached control is drawn to its own, smaller, texture
+            var viewport = GraphicsDevice.Viewport;
+            Matrix projection = Matrix.CreateOrthographicOffCenter(0, viewport.Width, viewport.Height, 0, 0, 1);
 
             Matrix view = Matrix.Identity;
             //if (clippingRect != null)
@@ -427,9 +426,15 @@ namespace Blade.MG.UI.Renderer
             int backgroundScaleX = (int)(scaleX * texture.Width * scale.X);
             int backgroundScaleY = (int)(scaleY * texture.Height * scale.Y);
 
+            // Only wrap when tiling. Otherwise blending at an edge picks up pixels from the opposite one.
+            bool tiled = backgroundScaleX > texture.Width || backgroundScaleY > texture.Height;
+            var samplerState = textureLayout.Smooth
+                ? (tiled ? SamplerState.AnisotropicWrap : SamplerState.AnisotropicClamp)
+                : (tiled ? SamplerState.PointWrap : SamplerState.PointClamp);
+
             // Draw background image
             using var spriteBatch = new SpriteBatch(GraphicsDevice);
-            spriteBatch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.AnisotropicWrap, null, Context.Renderer.rasterizerState, basicEffect);
+            spriteBatch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, samplerState, null, Context.Renderer.rasterizerState, basicEffect);
             spriteBatch.Draw(texture, rectangle, new Rectangle(0, 0, backgroundScaleX, backgroundScaleY), Color.White);
             spriteBatch.End();
 
@@ -454,6 +459,9 @@ namespace Blade.MG.UI.Renderer
 
             Vector2 textSizeA = font.MeasureString("I");
             Vector2 textSizeB = font.MeasureString("Iyjg");
+
+            // Those are for one line. This is what any others add
+            int otherLines = (text?.Count(c => c == '\n') ?? 0) * font.LineHeight;
 
             //float baseLineY = textSizeB.Y - textSizeA.Y;
 
@@ -493,7 +501,7 @@ namespace Blade.MG.UI.Renderer
 
                 case VerticalAlignmentType.Center:
                 case VerticalAlignmentType.Stretch:
-                    y = (rectangle.Top + rectangle.Bottom) / 2 - (int)textSizeA.Y / 2;
+                    y = (rectangle.Top + rectangle.Bottom) / 2 - ((int)textSizeA.Y + otherLines) / 2;
                     if (y < rectangle.Top)
                     {
                         y = rectangle.Top;
@@ -501,7 +509,7 @@ namespace Blade.MG.UI.Renderer
                     break;
 
                 case VerticalAlignmentType.Bottom:
-                    y = rectangle.Bottom - (int)textSizeB.Y;
+                    y = rectangle.Bottom - (int)textSizeB.Y - otherLines;
                     break;
 
                 default:

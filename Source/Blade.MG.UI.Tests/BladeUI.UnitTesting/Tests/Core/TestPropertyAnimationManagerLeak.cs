@@ -27,21 +27,20 @@ namespace BladeUI.UnitTesting.Tests.Core
         {
             var binding = new Binding<Color>(Color.White);
 
-            int countBefore = PropertyAnimationManager.ActiveCount;
-
             // duration = TimeSpan.Zero makes the animation immediately "at rest" (IsAnimating
             // false) - Update()'s very first tick both applies the target value (mutating the
             // binding, and therefore its hash) and prunes it in the same call, deterministically
             // reproducing the insert-hash-vs-remove-hash mismatch without needing to wait out a
             // real transition duration.
             PropertyAnimationManager.AnimateTo(binding, Color.Red, TimeSpan.Zero, Color.Lerp);
+            Assert.IsTrue(PropertyAnimationManager.IsTracked(binding), "Test setup error - expected the animation to have started.");
             PropertyAnimationManager.Update();
 
             Assert.AreEqual(Color.Red, binding.Value, "Test setup error - expected the animation to have already applied its target value.");
 
-            // Compare against the before-count (not an absolute 0) since `active` is a
-            // process-wide static dictionary that other tests/controls may also be using.
-            Assert.AreEqual(countBefore, PropertyAnimationManager.ActiveCount,
+            // Only looks at this test's own binding: animations that other tests started are in the
+            // same static dictionary, and finish at any time, so the total count can't be relied on.
+            Assert.IsFalse(PropertyAnimationManager.IsTracked(binding),
                 "Expected the finished animation's entry to be actually removed, not permanently stuck in the dictionary.");
         }
 
@@ -49,7 +48,6 @@ namespace BladeUI.UnitTesting.Tests.Core
         public void RepeatedAnimationCycles_OnTheSameBinding_DoNotAccumulateEntries()
         {
             var binding = new Binding<Color>(Color.White);
-            int countBefore = PropertyAnimationManager.ActiveCount;
 
             // Mirrors repeatedly hovering on/off a button - each cycle starts and immediately
             // completes an animation to a different target (matching hover-in vs. hover-out
@@ -61,7 +59,7 @@ namespace BladeUI.UnitTesting.Tests.Core
                 PropertyAnimationManager.Update();
             }
 
-            Assert.AreEqual(countBefore, PropertyAnimationManager.ActiveCount,
+            Assert.IsFalse(PropertyAnimationManager.IsTracked(binding),
                 "Expected repeated complete animation cycles on the same binding to leave no residual entries.");
         }
     }

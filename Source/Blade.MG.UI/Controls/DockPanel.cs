@@ -333,48 +333,35 @@ namespace Blade.MG.UI.Controls
             int th = topHeightPixels;
             int bh = bottomHeightPixels;
 
-            if (InsetLeftRightPanels)
-            {
-                // Left/Right panels are inset between Top/Bottom panels (default)
-                LeftPanel.Arrange(context, new Rectangle(layoutBounds.Left, layoutBounds.Top + th, lw, layoutBounds.Height - th - bh), layoutBounds);
-                leftSplitter.Arrange(context, new Rectangle(layoutBounds.Left + lw, layoutBounds.Top + th, leftSplitter.Thickness, layoutBounds.Height - th - bh), layoutBounds);
+            // A hidden panel has no splitter, so no space is left for one
+            int ls = IsLeftPanelVisible ? leftSplitter.Thickness : 0;
+            int rs = IsRightPanelVisible ? rightSplitter.Thickness : 0;
+            int ts = IsTopPanelVisible ? topSplitter.Thickness : 0;
+            int bs = IsBottomPanelVisible ? bottomSplitter.Thickness : 0;
 
-                RightPanel.Arrange(context, new Rectangle(layoutBounds.Right - rw, layoutBounds.Top + th, rw, layoutBounds.Height - th - bh), layoutBounds);
-                rightSplitter.Arrange(context, new Rectangle(layoutBounds.Right - rw - rightSplitter.Thickness, layoutBounds.Top + th, rightSplitter.Thickness, layoutBounds.Height - th - bh), layoutBounds);
+            // What's left between the splitters
+            var center = new Rectangle(layoutBounds.Left + lw + ls,
+                                       layoutBounds.Top + th + ts,
+                                       Math.Max(0, layoutBounds.Width - lw - rw - ls - rs),
+                                       Math.Max(0, layoutBounds.Height - th - bh - ts - bs));
 
-                TopPanel.Arrange(context, new Rectangle(layoutBounds.Left, layoutBounds.Top, layoutBounds.Width, th), layoutBounds);
-                topSplitter.Arrange(context, new Rectangle(layoutBounds.Left, layoutBounds.Top + th, layoutBounds.Width, topSplitter.Thickness), layoutBounds);
+            // The panels that are inset between the others only get the center's height or width
+            var sides = InsetLeftRightPanels ? center : layoutBounds;
+            var topAndBottom = InsetLeftRightPanels ? layoutBounds : center;
 
-                BottomPanel.Arrange(context, new Rectangle(layoutBounds.Left, layoutBounds.Bottom - bh, layoutBounds.Width, bh), layoutBounds);
-                bottomSplitter.Arrange(context, new Rectangle(layoutBounds.Left, layoutBounds.Bottom - bh - bottomSplitter.Thickness, layoutBounds.Width, bottomSplitter.Thickness), layoutBounds);
+            LeftPanel.Arrange(context, new Rectangle(layoutBounds.Left, sides.Top, lw, sides.Height), layoutBounds);
+            leftSplitter.Arrange(context, new Rectangle(layoutBounds.Left + lw, sides.Top, ls, sides.Height), layoutBounds);
 
-                CenterPanel.Arrange(context, new Rectangle(layoutBounds.Left + lw + leftSplitter.Thickness,
-                                                           layoutBounds.Top + th + topSplitter.Thickness,
-                                                           layoutBounds.Width - lw - rw - leftSplitter.Thickness - rightSplitter.Thickness,
-                                                           layoutBounds.Height - th - bh - topSplitter.Thickness - bottomSplitter.Thickness),
-                                    layoutBounds);
-            }
-            else
-            {
-                // Top/Bottom panels are inset between Left/Right panels
-                LeftPanel.Arrange(context, new Rectangle(layoutBounds.Left, layoutBounds.Top, lw, layoutBounds.Height), layoutBounds);
-                leftSplitter.Arrange(context, new Rectangle(layoutBounds.Left + lw, layoutBounds.Top, leftSplitter.Thickness, layoutBounds.Height), layoutBounds);
+            RightPanel.Arrange(context, new Rectangle(layoutBounds.Right - rw, sides.Top, rw, sides.Height), layoutBounds);
+            rightSplitter.Arrange(context, new Rectangle(layoutBounds.Right - rw - rs, sides.Top, rs, sides.Height), layoutBounds);
 
-                RightPanel.Arrange(context, new Rectangle(layoutBounds.Right - rw, layoutBounds.Top, rw, layoutBounds.Height), layoutBounds);
-                rightSplitter.Arrange(context, new Rectangle(layoutBounds.Right - rw - rightSplitter.Thickness, layoutBounds.Top, rightSplitter.Thickness, layoutBounds.Height), layoutBounds);
+            TopPanel.Arrange(context, new Rectangle(topAndBottom.Left, layoutBounds.Top, topAndBottom.Width, th), layoutBounds);
+            topSplitter.Arrange(context, new Rectangle(topAndBottom.Left, layoutBounds.Top + th, topAndBottom.Width, ts), layoutBounds);
 
-                TopPanel.Arrange(context, new Rectangle(layoutBounds.Left + lw + leftSplitter.Thickness, layoutBounds.Top, layoutBounds.Width - lw - rw - leftSplitter.Thickness - rightSplitter.Thickness, th), layoutBounds);
-                topSplitter.Arrange(context, new Rectangle(layoutBounds.Left + lw + leftSplitter.Thickness, layoutBounds.Top + th, layoutBounds.Width - lw - rw - leftSplitter.Thickness - rightSplitter.Thickness, topSplitter.Thickness), layoutBounds);
+            BottomPanel.Arrange(context, new Rectangle(topAndBottom.Left, layoutBounds.Bottom - bh, topAndBottom.Width, bh), layoutBounds);
+            bottomSplitter.Arrange(context, new Rectangle(topAndBottom.Left, layoutBounds.Bottom - bh - bs, topAndBottom.Width, bs), layoutBounds);
 
-                BottomPanel.Arrange(context, new Rectangle(layoutBounds.Left + lw + leftSplitter.Thickness, layoutBounds.Bottom - bh, layoutBounds.Width - lw - rw - leftSplitter.Thickness - rightSplitter.Thickness, bh), layoutBounds);
-                bottomSplitter.Arrange(context, new Rectangle(layoutBounds.Left + lw + leftSplitter.Thickness, layoutBounds.Bottom - bh - bottomSplitter.Thickness, layoutBounds.Width - lw - rw - leftSplitter.Thickness - rightSplitter.Thickness, bottomSplitter.Thickness), layoutBounds);
-
-                CenterPanel.Arrange(context, new Rectangle(layoutBounds.Left + lw + leftSplitter.Thickness,
-                                                           layoutBounds.Top + th + topSplitter.Thickness,
-                                                           layoutBounds.Width - lw - rw - leftSplitter.Thickness - rightSplitter.Thickness,
-                                                           layoutBounds.Height - th - bh - topSplitter.Thickness - bottomSplitter.Thickness),
-                                    layoutBounds);
-            }
+            CenterPanel.Arrange(context, center, layoutBounds);
         }
 
         public override void RenderControl(UIContext context, Rectangle layoutBounds, Transform parentTransform)

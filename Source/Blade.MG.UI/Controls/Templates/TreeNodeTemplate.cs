@@ -62,6 +62,9 @@ namespace Blade.MG.UI.Controls.Templates
                     uiEvent.Handled = true;
                 },
 
+                // Each press has already toggled it, so the row's own double-click mustn't as well
+                OnMultiClick = (sender, uiEvent) => uiEvent.Handled = true,
+
                 //Padding = new Thickness(10),
                 //OnClick = (p) =>
                 //{
@@ -147,6 +150,11 @@ namespace Blade.MG.UI.Controls.Templates
 
             OnMultiClick = (sender, uiEvent) =>
             {
+                if (uiEvent.Handled)
+                {
+                    return; // It was on the arrow
+                }
+
                 ToggleExpanded(treeNode);
                 uiEvent.Handled = true;
             };

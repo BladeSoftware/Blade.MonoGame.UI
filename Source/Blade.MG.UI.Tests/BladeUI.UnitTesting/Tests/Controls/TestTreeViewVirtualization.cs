@@ -34,6 +34,30 @@ namespace BladeUI.UnitTesting.Tests.Controls
         }
 
         [TestMethod]
+        public void EmptyTree_WithHiddenRoot_CanBeLaidOut_AndFilledLater()
+        {
+            var uiManager = new FakeUIManager();
+            var ui = new EmptyUI();
+            var treeView = new TreeView
+            {
+                HorizontalAlignment = HorizontalAlignmentType.Stretch,
+                VerticalAlignment = VerticalAlignmentType.Stretch,
+                RootNode = new TreeNode { Text = "Root", IsExpanded = true },
+                ShowRootNode = false,
+            };
+            ui.AddChild(treeView);
+            uiManager.AddUI(ui);
+            uiManager.PerformLayout();
+            uiManager.PerformLayout();
+
+            treeView.RootNode = BuildDeepChain(2);
+            treeView.StateHasChanged();
+            uiManager.PerformLayout();
+            uiManager.PerformLayout();
+            Assert.IsTrue(treeView.Children.Count >= 2);
+        }
+
+        [TestMethod]
         public async Task CollapsingANodeWithManyDescendants_StopsArrangeFromVisitingThem()
         {
             var uiManager = new FakeUIManager();

@@ -347,10 +347,12 @@ namespace Blade.MG.UI.Controls
             // within this control's own content area. layoutBounds is already this TreeView's
             // own on-screen position with no margin included (margin is resolved by whoever
             // arranged this control), so Margin is not added here either.
+            //
+            // There's no node height if no node has been measured, i.e. an empty tree whose root isn't shown.
             nodeBounds = nodeBounds with
             {
                 X = layoutBounds.X + Padding.Value.Left,
-                Y = layoutBounds.Y + Padding.Value.Top - (int)(_cachedNodeHeight.Value),
+                Y = layoutBounds.Y + Padding.Value.Top - (int)_cachedNodeHeight.GetValueOrDefault(),
             };
 
             ArrangeNode(context, ref availableSize, ref parentMinMax, ref layoutBounds, ref nodeBounds, RootNode, false, true, 0, ref desiredWidth, ref desiredHeight);
@@ -404,7 +406,7 @@ namespace Blade.MG.UI.Controls
 
 
             //nodeBounds.Height = (int)nodeTemplate.DesiredSize.Height;
-            nodeBounds.Height = collapsed ? 0 : (int)_cachedNodeHeight.Value;
+            nodeBounds.Height = collapsed ? 0 : (int)_cachedNodeHeight.GetValueOrDefault();
             nodeBounds.Width = (int)_totalNodeWidth; // TODO: Checking
 
             desiredHeight += nodeBounds.Height;
@@ -714,6 +716,7 @@ namespace Blade.MG.UI.Controls
             if (nodeTemplate != null)
             {
                 nodeTemplate.ReInitTemplate(treeNode);
+                nodeTemplate.StateHasChanged(); // It has new controls, that don't show e.g. the selection yet
             }
         }
 

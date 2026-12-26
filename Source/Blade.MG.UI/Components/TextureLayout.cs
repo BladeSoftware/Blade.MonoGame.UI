@@ -25,6 +25,9 @@ namespace Blade.MG.UI.Components
 
         public Color Tint { get; set; } = Color.White;
 
+        /// <summary>Whether to blend pixels when resizing. Turn off to show enlarged pixels as sharp squares.</summary>
+        public bool Smooth { get; set; } = true;
+
 
         public TextureLayout()
         {

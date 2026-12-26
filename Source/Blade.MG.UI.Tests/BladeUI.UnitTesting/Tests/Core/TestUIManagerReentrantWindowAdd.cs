@@ -2,6 +2,7 @@ using Blade.MG.UI;
 using BladeUI.UnitTesting.Fakes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Microsoft.Xna.Framework;
+using System.Linq;
 
 namespace BladeUI.UnitTesting.Tests.Core
 {
@@ -73,13 +74,14 @@ namespace BladeUI.UnitTesting.Tests.Core
 
             // Add() now only enqueues (like every other mutation method) - the reentrantly-added
             // window isn't actually inserted into uiWindows until the NEXT frame's
-            // HandleTaskQueue() call, not this same one.
-            Assert.IsNull(uiManager.Find<EmptyUI>(),
+            // HandleTaskQueue() call, not this same one. Checked through GetWindows, since Find also
+            // finds windows that are still waiting to be added.
+            Assert.IsFalse(uiManager.GetWindows.Contains(newWindow),
                 "Expected the reentrantly-added window to not be present yet - Add() only enqueues, it shouldn't take effect until the next frame.");
 
             uiManager.PerformLayout();
 
-            Assert.IsNotNull(uiManager.Find<EmptyUI>(), "Expected the reentrantly-added window to have been added by the following frame.");
+            Assert.IsTrue(uiManager.GetWindows.Contains(newWindow), "Expected the reentrantly-added window to have been added by the following frame.");
         }
     }
 }

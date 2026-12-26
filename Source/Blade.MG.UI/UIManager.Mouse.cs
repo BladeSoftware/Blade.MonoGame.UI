@@ -8,7 +8,9 @@ namespace Blade.MG.UI
     {
 
         private static int MouseDoubleClickDelay = 300; // In Milliseconds
+        private static int MouseDoubleClickDistance = 4; // In Pixels. The mouse can move a little between the clicks
         private static DateTime MouseDoubleClickTime = DateTime.MinValue;
+        private static Point MouseDoubleClickPosition;
 
         // Handle Mouse Input
         // Despatch events to all windows 
@@ -157,7 +159,10 @@ namespace Blade.MG.UI
                 var uiClickEvent = new UIClickEvent { X = InputManager.Mouse.X, Y = InputManager.Mouse.Y };
                 await DispatchEventAsync(eventLockedWindow, point, async (uiWindow) => { await uiWindow.HandleMouseClickEventAsync(uiWindow, uiClickEvent); });
 
-                if (MouseDoubleClickTime != DateTime.MinValue && (DateTime.Now - MouseDoubleClickTime).TotalMilliseconds < MouseDoubleClickDelay)
+                // Quick clicks in different places are separate clicks
+                if (MouseDoubleClickTime != DateTime.MinValue && (DateTime.Now - MouseDoubleClickTime).TotalMilliseconds < MouseDoubleClickDelay &&
+                    Math.Abs(point.X - MouseDoubleClickPosition.X) <= MouseDoubleClickDistance &&
+                    Math.Abs(point.Y - MouseDoubleClickPosition.Y) <= MouseDoubleClickDistance)
                 {
                     uiClickEvent = new UIClickEvent { X = InputManager.Mouse.X, Y = InputManager.Mouse.Y };
                     await DispatchEventAsync(eventLockedWindow, point, async (uiWindow) => { await uiWindow.HandleMouseDoubleClickEventAsync(uiWindow, uiClickEvent); });
@@ -167,6 +172,7 @@ namespace Blade.MG.UI
                 else
                 {
                     MouseDoubleClickTime = DateTime.Now;
+                    MouseDoubleClickPosition = point;
                 }
             }
 

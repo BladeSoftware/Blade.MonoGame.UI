@@ -12,8 +12,6 @@ namespace Blade.MG.UI.Controls
 
         public TextureLayout ImageLayout { get; set; }
 
-        private ImageLayoutResult ImageLayoutResult { get; set; }
-
         public Image()
         {
             Background = Color.Transparent;
@@ -105,27 +103,6 @@ namespace Blade.MG.UI.Controls
         }
 
 
-        public override void Arrange(UIContext context, Rectangle layoutBounds, Rectangle parentLayoutBounds)
-        {
-            base.Arrange(context, layoutBounds, parentLayoutBounds);
-
-            //var tmpDesiredSize = DesiredSize;
-
-            ImageLayoutResult = ImageLayout.GetLayoutRect(ImageTexture, FinalContentRect);
-
-            // Override the Measured DesiredSize with the final actual dimensions
-            //DesiredSize = new Size(ImageLayoutResult.LayoutRect.Width, ImageLayoutResult.LayoutRect.Height);
-
-            //base.Arrange(context, ImageLayoutResult.LayoutRect, layoutBounds);
-
-            //ImageLayoutResult = ImageLayout.GetLayoutRect(ImageTexture, FinalContentRect);
-
-            //if (ImageTexture != null) { }
-
-            //DesiredSize = tmpDesiredSize;
-            //base.Arrange(context, ImageLayoutResult.LayoutRect, parentLayoutBounds);
-        }
-
         public override void RenderControl(UIContext context, Rectangle layoutBounds, Transform parentTransform)
         {
             if (Visible.Value != Visibility.Visible)
@@ -141,14 +118,15 @@ namespace Blade.MG.UI.Controls
 
             if (ImageTexture != null)
             {
-                // ImageLayoutResult = ImageLayout.GetLayoutRect(ImageTexture, FinalContentRect);
-                var scale = new Vector2(ImageLayout.TextureScale.X / ImageLayoutResult.Scale.X, ImageLayout.TextureScale.Y / ImageLayoutResult.Scale.Y);
+                // Worked out here rather than in Arrange, because FinalContentRect is somewhere else
+                // while a cached ancestor (e.g. a Border) draws itself to its texture.
+                var layoutResult = ImageLayout.GetLayoutRect(ImageTexture, FinalContentRect);
+                var scale = new Vector2(ImageLayout.TextureScale.X / layoutResult.Scale.X, ImageLayout.TextureScale.Y / layoutResult.Scale.Y);
 
-                //context.Renderer.DrawTexture(ImageTexture, ImageLayoutResult.LayoutRect, ImageLayout, scale, FinalContentRect);
-                context.Renderer.DrawTexture(ImageTexture, ImageLayoutResult.LayoutRect, ImageLayout, scale, layoutBounds);
+                context.Renderer.DrawTexture(ImageTexture, layoutResult.LayoutRect, ImageLayout, scale, layoutBounds);
 
                 //using var spriteBatch = context.Renderer.BeginBatch(transform: parentTransform);
-                //Primitives2D.DrawRect(spriteBatch, ImageLayoutResult.LayoutRect, Color.HotPink, 3);
+                //Primitives2D.DrawRect(spriteBatch, layoutResult.LayoutRect, Color.HotPink, 3);
             }
         }
 
