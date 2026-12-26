@@ -419,7 +419,9 @@ namespace Blade.MG.UI.Controls
                 }
             }
 
-            if (uiEvent.KeyChar != null)
+            // Other Ctrl combinations are shortcuts for the app (Ctrl+S etc.), not text. Ctrl+Alt is
+            // AltGr, which does type characters on some keyboard layouts.
+            if (uiEvent.KeyChar != null && (!uiEvent.Ctrl || uiEvent.Alt))
             {
                 AddChar(uiEvent.KeyChar);
                 uiEvent.Handled = true;

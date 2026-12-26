@@ -130,22 +130,15 @@ namespace Blade.MG.UI.Controls
             }
 
             // Click was outside menu items (on the transparent panel), close without selecting
-            CloseModal();
-
-            Result = new MenuResult
-            {
-                Id = null,
-                Data = null,
-                Cancelled = true
-            };
-
-            OnClose?.Invoke(Result);
-            await (OnCloseAsync?.Invoke(Result) ?? Task.CompletedTask);
-
-            ReturnAsyncResult();
+            await DismissAsync();
 
             // Mark as handled to prevent further propagation
             uiEvent.Handled = true;
+        }
+
+        protected override Task DismissAsync()
+        {
+            return CloseWithResultAsync(new MenuResult { Id = null, Data = null, Cancelled = true });
         }
 
         protected internal void OnMenuItemClicked(MenuItem menuItem)
@@ -153,16 +146,16 @@ namespace Blade.MG.UI.Controls
 
         }
 
-        protected async Task OptionSelectedAsync(string buttonId)
+        protected Task OptionSelectedAsync(string buttonId)
         {
-            CloseModal();
+            return CloseWithResultAsync(new MenuResult { Id = buttonId, Data = null, Cancelled = false });
+        }
 
-            Result = new MenuResult
-            {
-                Id = buttonId,
-                Data = null,
-                Cancelled = false
-            };
+        private async Task CloseWithResultAsync(MenuResult result)
+        {
+            // Result must be in place before CloseModal releases whoever awaits ShowAsync.
+            Result = result;
+            CloseModal();
 
             OnClose?.Invoke(Result);
             await (OnCloseAsync?.Invoke(Result) ?? Task.CompletedTask);

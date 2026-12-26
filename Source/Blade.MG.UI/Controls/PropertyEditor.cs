@@ -39,6 +39,12 @@ namespace Blade.MG.UI.Controls
         // reflected-properties walk below. Left null for a target editor with no Grid parent.
         public Grid GridParent { get; set; }
 
+        /// <summary>
+        /// Raised after an edit made in this inspector actually changed a value on the target
+        /// (e.g. so a designer can flag its document as modified).
+        /// </summary>
+        public Action OnTargetEdited { get; set; }
+
         public PropertyEditor()
         {
         }
@@ -211,7 +217,11 @@ namespace Blade.MG.UI.Controls
             UIComponent editor = CreateTextEditor(getValue().ToString(), newText =>
             {
                 if (!int.TryParse(newText, out int parsed)) return false;
-                setValue(parsed);
+                if (parsed != getValue())
+                {
+                    setValue(parsed);
+                    OnTargetEdited?.Invoke();
+                }
                 return true;
             });
             grid.AddChild(editor, 1, row);
@@ -242,6 +252,18 @@ namespace Blade.MG.UI.Controls
             }
 
             void ApplyValue(object newValue)
+            {
+                bool changed = !Equals(CurrentValue(), newValue);
+
+                WriteValue(newValue);
+
+                if (changed)
+                {
+                    OnTargetEdited?.Invoke();
+                }
+            }
+
+            void WriteValue(object newValue)
             {
                 if (!isBinding)
                 {

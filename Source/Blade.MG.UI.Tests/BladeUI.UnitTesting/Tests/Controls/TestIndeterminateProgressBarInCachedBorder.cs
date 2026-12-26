@@ -12,19 +12,21 @@ using System.Threading;
 namespace BladeUI.UnitTesting.Tests.Controls
 {
     /// <summary>
-    /// Reproduces the reported "indeterminate ProgressBar doesn't move" bug. ProgressBar's sweep
+    /// Guards against the reported "indeterminate ProgressBar doesn't move" bug. ProgressBar's sweep
     /// position is computed from DateTime.UtcNow every RenderControl call (Controls/ProgressBar.cs)
     /// - it never touches a Binding&lt;T&gt;, so nothing ever fires Changed for it, so it never
     /// bubbles a cache invalidation (see BubbleInvalidation). A cached ancestor Border (every
     /// Border is cached - see its constructor) only re-renders when its CacheStateHash changes or
-    /// something bubbles an invalidation - neither ever happens here, so the sweep gets captured
-    /// once and frozen in the cache texture forever.
+    /// something bubbles an invalidation - neither ever happens here, so the sweep got captured
+    /// once and frozen in the cache texture forever. UIComponent.IsAnimating now refreshes it.
     /// </summary>
     [TestClass]
     public class TestIndeterminateProgressBarInCachedBorder
     {
         [TestMethod]
-        public void InsideCachedBorder_SweepPositionFreezesAfterFirstRender()
+        [DataRow(true)]
+        [DataRow(false, DisplayName = "A normal one leaves the cache alone")]
+        public void InsideCachedBorder_OnlyAnIndeterminateBarKeepsRedrawing(bool isIndeterminate)
         {
             var uiManager = new FakeUIManager();
             var ui = new EmptyUI();
@@ -40,7 +42,7 @@ namespace BladeUI.UnitTesting.Tests.Controls
 
             var progressBar = new ProgressBar
             {
-                IsIndeterminate = true,
+                IsIndeterminate = isIndeterminate,
                 Width = 180,
             };
             border.Content = progressBar;
@@ -61,12 +63,12 @@ namespace BladeUI.UnitTesting.Tests.Controls
             // Let enough wall-clock time pass for the sweep to have visibly moved (cycle is 1.5s).
             Thread.Sleep(400);
             uiManager.PerformLayout();
+            Assert.IsFalse(((ICacheable)border).IsCacheInvalid, "Test setup: expected a valid cache");
             uiManager.Draw(spriteBatch, gameTime, renderTarget);
             Color[] secondFramePixels = new Color[cachedTexture.Width * cachedTexture.Height];
             cachedTexture.GetData(secondFramePixels);
 
-            CollectionAssert.AreEqual(firstFramePixels, secondFramePixels,
-                "Test setup error (or bug already fixed) - expected the sweep to be frozen (identical pixels) across frames when hosted inside a cached Border.");
+            Assert.AreEqual(isIndeterminate, !firstFramePixels.AsSpan().SequenceEqual(secondFramePixels));
         }
     }
 }

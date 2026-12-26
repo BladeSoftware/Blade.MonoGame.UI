@@ -13,7 +13,6 @@ namespace Blade.MG.UI.Caching
         private Rectangle _cachedLayoutBounds;
         private int _cachedStateHash;
         private bool _isCacheValid;
-        private bool _isDisposed;
 
         /// <summary>
         /// The cached render target texture.
@@ -121,16 +120,15 @@ namespace Blade.MG.UI.Caching
         }
 
         /// <summary>
-        /// Disposes the cached render target.
+        /// Disposes the cached render target. Safe to call repeatedly: a control can be rendered
+        /// again after being disposed (e.g. a Popup closed and reshown), which creates a new
+        /// render target that a later Dispose must release too.
         /// </summary>
         public void Dispose()
         {
-            if (!_isDisposed)
-            {
-                _cachedTexture?.Dispose();
-                _cachedTexture = null;
-                _isDisposed = true;
-            }
+            _cachedTexture?.Dispose();
+            _cachedTexture = null;
+            _isCacheValid = false;
         }
     }
 }

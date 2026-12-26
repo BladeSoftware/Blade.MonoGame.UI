@@ -3,6 +3,7 @@ using Blade.MG.UI.Controls.Templates;
 using Blade.MG.UI.Services;
 using FontStashSharp;
 using Microsoft.Xna.Framework;
+using System.Text.Json.Serialization;
 
 namespace Blade.MG.UI.Controls
 {
@@ -23,7 +24,10 @@ namespace Blade.MG.UI.Controls
         [DesignerProperty]
         public Binding<Color> TextColor { get => textColor; set => SetField(ref textColor, value); }
 
+        // Worked out while rendering, so not part of a saved document
+        [JsonIgnore]
         public Rectangle TextRect { get; set; }// = new Rectangle();
+        [JsonIgnore]
         public Rectangle TextBaseLine { get; set; }// = new Rectangle();
 
         public Label()

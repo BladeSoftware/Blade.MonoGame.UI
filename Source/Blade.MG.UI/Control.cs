@@ -85,5 +85,12 @@ namespace Blade.MG.UI
             }
         }
 
+        public override void Dispose()
+        {
+            Content?.Dispose();
+
+            base.Dispose();
+        }
+
     }
 }

@@ -1,7 +1,6 @@
 ﻿using Blade.MG.UI.Components;
 using Blade.MG.UI.Events;
 using Blade.MG.UI.Models;
-using Microsoft.VisualStudio.Threading;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 
@@ -12,9 +11,12 @@ namespace Blade.MG.UI.Controls
         // Services
         private UIManager uiManager;
 
-        private AsyncManualResetEvent asyncManualResetEvent = new AsyncManualResetEvent(false);
-
-        private bool isInitialized = false;
+        // Completed (true = closed, false = timed out) from UIManager's main-thread queue, so
+        // whatever awaited ShowAsync resumes inside Update() on the game thread. Deliberately NOT
+        // created with RunContinuationsAsynchronously, and deliberately awaited without
+        // ConfigureAwait(false): either one would resume callers on a thread-pool thread, where
+        // touching the control tree or the GraphicsDevice races the game loop.
+        private TaskCompletionSource<bool> closedSource;
 
         public ModalBase()
         {
@@ -69,8 +71,6 @@ namespace Blade.MG.UI.Controls
         /// </summary>
         public async Task ShowAsync(Game game)
         {
-            asyncManualResetEvent.Reset();
-
             uiManager ??= game.Services.GetService<UIManager>();
 
             if (uiManager == null)
@@ -78,17 +78,15 @@ namespace Blade.MG.UI.Controls
                 throw new InvalidOperationException("UIManager service not found. Make sure UIManager is added to the Game Services.");
             }
 
+            closedSource ??= new TaskCompletionSource<bool>();
+            var closed = closedSource;
+
             uiManager.Add(this);
             this.Visible = Visibility.Visible;
 
-            //await Task.Run(async () =>
-            //{
-            //    await asyncManualResetEvent.WaitAsync();
-            //}).ConfigureAwait(false);
-
             // Wait for the modal to be closed
             // Game loop continues while waiting here
-            await asyncManualResetEvent.WaitAsync().ConfigureAwait(false);
+            await closed.Task;
         }
 
         /// <summary>
@@ -96,8 +94,6 @@ namespace Blade.MG.UI.Controls
         /// </summary>
         public async Task<bool> ShowAsync(Game game, TimeSpan timeout)
         {
-            asyncManualResetEvent.Reset();
-
             uiManager ??= game.Services.GetService<UIManager>();
 
             if (uiManager == null)
@@ -105,30 +101,52 @@ namespace Blade.MG.UI.Controls
                 throw new InvalidOperationException("UIManager service not found.");
             }
 
+            closedSource ??= new TaskCompletionSource<bool>();
+            var closed = closedSource;
+
             uiManager.Add(this);
             this.Visible = Visibility.Visible;
 
-            // Returns true if completed, false if timed out
-            var cancellationToken = new CancellationTokenSource(timeout);
-            await asyncManualResetEvent.WaitAsync(cancellationToken.Token).ConfigureAwait(false);
+            // The timer fires on a thread-pool thread, so it only queues the completion.
+            using var timer = new Timer(
+                _ => uiManager.QueueOnMainThread(() => closed.TrySetResult(false)),
+                null, timeout, Timeout.InfiniteTimeSpan);
 
-            return !cancellationToken.Token.IsCancellationRequested;
+            // Returns true if completed, false if timed out
+            return await closed.Task;
         }
 
         /// <summary>
-        /// Closes the modal and removes it from the UI manager
+        /// Closes the modal and removes it from the UI manager. Callers awaiting ShowAsync resume
+        /// on the game thread at the start of the next Update(), so set any result first.
         /// </summary>
         public void CloseModal()
         {
             uiManager ??= Game.Services.GetService<UIManager>();
             uiManager.Remove(this);
 
-            asyncManualResetEvent.Set();
+            // Detach the source so the next ShowAsync on this instance waits on a fresh one.
+            var closed = closedSource;
+            closedSource = null;
+
+            if (closed != null)
+            {
+                uiManager.QueueOnMainThread(() => closed.TrySetResult(true));
+            }
+        }
+
+        /// <summary>
+        /// Closes the modal without a choice having been made (e.g. Escape). Modals that return
+        /// a result override this to supply a "cancelled" one, so callers never see null.
+        /// </summary>
+        protected virtual Task DismissAsync()
+        {
+            CloseModal();
+            return Task.CompletedTask;
         }
 
         public void ReturnAsyncResult()
         {
-            //asyncManualResetEvent.Set();
         }
 
         // Escape closes any modal derived from this base (dialogs, menus - see Menu : ModalBase)
@@ -141,7 +159,7 @@ namespace Blade.MG.UI.Controls
             if (uiEvent.Key == Keys.Escape && !uiEvent.Handled)
             {
                 uiEvent.Handled = true;
-                CloseModal();
+                await DismissAsync();
                 return;
             }
 

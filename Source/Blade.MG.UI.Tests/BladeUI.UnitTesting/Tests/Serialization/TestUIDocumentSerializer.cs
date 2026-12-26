@@ -212,6 +212,26 @@ namespace BladeUI.UnitTesting.Tests.Serialization
         }
 
         [TestMethod]
+        public void Save_IgnoresMomentaryState()
+        {
+            // Neither on-screen positions nor what the mouse happens to be over belong in the file
+            var uiManager = new FakeUIManager();
+            var ui = new EmptyUI();
+            var root = new StackPanel();
+            root.AddChild(new Label { Text = "Hello", Width = 100, Height = 20 });
+            ui.AddChild(root);
+            uiManager.AddUI(ui);
+            string before = UIDocumentSerializer.SaveToJson(root);
+
+            uiManager.PerformLayout();
+            root.Children[0].MouseHover = true;
+            root.Children[0].HasFocus = true;
+
+            Assert.AreNotEqual(0, root.Children[0].GetFinalRect().Width, "Test setup: expected layout to have run");
+            Assert.AreEqual(before, UIDocumentSerializer.SaveToJson(root));
+        }
+
+        [TestMethod]
         public void SaveThenLoad_RoundTripsTabPanelAndDockPanel()
         {
             // TabPanel/DockPanel don't expose their real content through the base Children

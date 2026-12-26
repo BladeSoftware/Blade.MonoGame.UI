@@ -27,7 +27,7 @@ namespace Blade.MG.UI
         internal UIComponent focusedComponent = null;
 
         [JsonIgnore]
-        internal UIComponent FocusedComponent => focusedComponent;
+        public UIComponent FocusedComponent => focusedComponent;
 
         [JsonIgnore]
         internal List<UIComponent> hover = new List<UIComponent>();
@@ -164,9 +164,19 @@ namespace Blade.MG.UI
 
             Context.GameTime = gameTime;
 
+            // Collected first and only then checked for being out of date, since an animating
+            // control further down invalidates the ones it's in.
             CollectCacheableControls(Children);
+            foreach (var component in cacheableControls)
+            {
+                PreRenderContext.RegisterForPreRender((ICacheable)component, component.FinalRect, component.Transform);
+            }
+            cacheableControls.Clear();
+
             PreRenderContext.ProcessPendingUpdates();
         }
+
+        private readonly List<UIComponent> cacheableControls = new();
 
         private void CollectCacheableControls(IEnumerable<UIComponent> components)
         {
@@ -177,9 +187,17 @@ namespace Blade.MG.UI
                     continue;
                 }
 
-                if (component is ICacheable cacheable)
+                if (component is ICacheable)
                 {
-                    PreRenderContext.RegisterForPreRender(cacheable, component.FinalRect, component.Transform);
+                    cacheableControls.Add(component);
+                }
+
+                if (component.IsAnimating)
+                {
+                    for (var c = component; c != null; c = c.Parent)
+                    {
+                        (c as ICacheable)?.InvalidateCache();
+                    }
                 }
 
                 CollectCacheableControls(component.PrivateControls);

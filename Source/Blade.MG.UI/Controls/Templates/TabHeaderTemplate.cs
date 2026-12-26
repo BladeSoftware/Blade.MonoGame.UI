@@ -133,8 +133,7 @@ namespace Blade.MG.UI.Controls.Templates
 
                 OnActivate = (sender, args) =>
                 {
-                    var parentTabPanel = FindParent<TabPanel>();
-                    parentTabPanel?.CloseTab(this);
+                    FindParent<TabPanel>()?.RequestCloseTab(this);
                     args.Handled = true;
                 }
             };

@@ -29,6 +29,8 @@ namespace Blade.MG.UI.Controls
             Background = Theme.SurfaceVariant;
         }
 
+        protected internal override bool IsAnimating => IsIndeterminate.Value;
+
         private float ValueFraction()
         {
             float min = Minimum.Value;

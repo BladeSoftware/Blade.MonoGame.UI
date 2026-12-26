@@ -169,14 +169,17 @@ namespace Blade.MG.UI
         public bool CanFocus { get; set; } = true;  // Same meaning as IsHitTestVisible ??
 
         private Binding<bool> hasFocus = false;
+        [JsonIgnore] // Momentary state, not part of a saved document (likewise the ones below)
         public Binding<bool> HasFocus { get => hasFocus; set => SetField(ref hasFocus, value); }
         private Binding<bool> mouseHover = false;
+        [JsonIgnore]
         public Binding<bool> MouseHover { get => mouseHover; set => SetField(ref mouseHover, value); }
 
 
         public Transform Transform { get; set; } = new Transform();
 
 
+        [JsonIgnore]
         public string ViewState
         {
             get
@@ -318,7 +321,9 @@ namespace Blade.MG.UI
         // render pass threads through RenderControl calls: duplicating a couple of cheap matrix
         // multiplies (only for the rare transformed subtree) is far cheaper and lower-risk than
         // rewiring every RenderControl override to consume a shared cached value.
+        [JsonIgnore]
         public bool HasEffectiveTransform { get; private set; } = false;
+        [JsonIgnore]
         public Matrix EffectiveTransform { get; private set; } = Matrix.Identity;
         private Matrix effectiveTransformInverse = Matrix.Identity;
 
@@ -326,6 +331,8 @@ namespace Blade.MG.UI
         // applied (equals FinalRect when untransformed). Used as a cheap reject before the
         // precise per-point hit test, and available to callers that need a transformed
         // control's true on-screen extents (e.g. invalidation, custom clip regions).
+        // Recalculated by every layout pass, so not part of a saved document.
+        [JsonIgnore]
         public Rectangle EffectiveExtents { get; private set; }
 
         internal float ActualWidth { get; set; }
@@ -449,6 +456,13 @@ namespace Blade.MG.UI
                 }
             }
         }
+
+        /// <summary>
+        /// Return true while this control draws something different every frame without any of
+        /// its bindings changing (e.g. a time-based animation). Cached ancestors are then
+        /// refreshed every frame too, instead of showing it frozen. Doesn't affect layout.
+        /// </summary>
+        protected internal virtual bool IsAnimating => false;
 
         private void OnOwnBindingChanged()
         {
@@ -1654,6 +1668,10 @@ namespace Blade.MG.UI
 
         public virtual void Dispose()
         {
+            foreach (var child in internalChildren)
+            {
+                child.Dispose();
+            }
         }
 
         public override string ToString()

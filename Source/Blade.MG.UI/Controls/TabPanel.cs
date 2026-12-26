@@ -4,6 +4,7 @@ using Blade.MG.UI.Events;
 using Microsoft.Xna.Framework;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Text.Json.Serialization;
 
@@ -31,13 +32,17 @@ namespace Blade.MG.UI.Controls
         /// data member the generic property walk should also try to serialize.</summary>
         [JsonIgnore]
         public IEnumerable<(UIComponent Content, string Header)> TabPages =>
-            (DataContext as List<TabPageInternal>)?.Select(p => (p.Content, p.DataContext?.ToString() ?? ""))
-            ?? Enumerable.Empty<(UIComponent, string)>();
+            tabPages.Select(p => (p.Content, p.DataContext?.ToString() ?? ""));
+
+        // Not kept in DataContext: that's inherited by child controls, so a TabPanel nested in a
+        // tab could end up sharing (and changing) the outer panel's list of tabs.
+        private readonly List<TabPageInternal> tabPages = new();
 
         private static int frameID = 0;
 
         private StackPanel tabsStackPanel;
         private Panel contentPanel;
+        private UIComponent initialPage; // Tab to select once the template is built
 
         public UIComponent SelectedPage { get; set; } = null;
         public UIComponent SelectedHeader { get; set; } = null;
@@ -50,6 +55,21 @@ namespace Blade.MG.UI.Controls
         private Dictionary<UIComponent, UIComponent> tabHeaderLink = new();  // Dictionary< 'Child Control', 'Tab Header'> ...
 
         private Dictionary<UIComponent, UIComponent> tabsToRemove = new();  // Dictionary< 'Child Control', 'Tab Header'> ...
+
+        /// <summary>
+        /// Asked before a tab is closed by the user (its "X") or via RequestCloseTabAsync, with
+        /// the tab's content. Return false to keep it open, e.g. after a "Save changes?" prompt.
+        /// CloseTab itself is unconditional and doesn't ask.
+        /// </summary>
+        [JsonIgnore]
+        public Func<UIComponent, Task<bool>> OnTabClosingAsync { get; set; }
+
+        /// <summary>
+        /// Raised with the tab's content once the tab has been fully removed. The panel doesn't
+        /// dispose the content (the caller may want to show it again) - do that here if it's done with.
+        /// </summary>
+        [JsonIgnore]
+        public Action<UIComponent> OnTabClosed { get; set; }
 
         public TabPanel()
         {
@@ -98,21 +118,29 @@ namespace Blade.MG.UI.Controls
 
             AddInternalChild(tabsStackPanel);
             AddInternalChild(contentPanel);
+
+            // Tabs added before now (e.g. by UIDocumentSerializer, which builds the whole tree
+            // before attaching it to a window) had nowhere to put their header or content.
+            foreach (var page in tabPages)
+            {
+                var tabHeader = tabHeaderLink[page.Content];
+                tabsStackPanel.AddChild(tabHeader, null, page.DataContext);
+            }
+
+            if (tabPages.Count > 0)
+            {
+                SetActiveTab(initialPage ?? tabPages[0].Content);
+                initialPage = null;
+            }
         }
 
         public string AddTab(UIComponent content, object dataContext, bool setAsActiveTab = false, string id = null)
         {
-            if (DataContext == null)
-            {
-                DataContext = new List<TabPageInternal>();
-            }
-
             if (id == null)
             {
                 id = Guid.NewGuid().ToString();
             }
 
-            var tabPages = DataContext as List<TabPageInternal>;
             tabPages.Add(new TabPageInternal { Id = id, DataContext = dataContext, Content = content });
 
 
@@ -127,7 +155,15 @@ namespace Blade.MG.UI.Controls
             // Item is of type TabPage
             tabHeaderLink.Add(content, tabHeaderTemplate);
 
-            if (SelectedPage == null || setAsActiveTab)
+            if (contentPanel == null)
+            {
+                // Not built yet - InitTemplate selects it
+                if (setAsActiveTab)
+                {
+                    initialPage = content;
+                }
+            }
+            else if (SelectedPage == null || setAsActiveTab)
             {
                 SetActiveTab(content);
             }
@@ -138,84 +174,141 @@ namespace Blade.MG.UI.Controls
 
         public void CloseTab(string tabId)
         {
-            var tabPages = DataContext as List<TabPageInternal>;
-            if (tabPages != null)
+            var tabPage = tabPages.FirstOrDefault(p => p.Id == tabId);
+            if (tabPage != null)
             {
-                var tabpage = tabPages.Where(p => p.Id == tabId).FirstOrDefault();
-                if (tabpage != null)
-                {
-                    tabPages.Remove(tabpage);
-                }
+                CloseTab(tabPage.Content);
             }
         }
 
-        public void CloseTab(UIComponent tabPage)
+        /// <summary>Fire-and-forget RequestCloseTabAsync, for input handlers: a prompt can stay
+        /// open for many frames, and the event dispatch that led here shouldn't stay suspended
+        /// (mid-way through enumerating the headers) for that long.</summary>
+        internal void RequestCloseTab(UIComponent tabPageOrHeader)
         {
-            UIComponent tabHeader = null;
+            RequestCloseTabAsync(tabPageOrHeader).ContinueWith(
+                t => Debug.WriteLine($"Error closing tab: {t.Exception?.InnerException}"),
+                CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        }
 
-            var tabPages = DataContext as List<TabPageInternal>;
-
-            if (tabPage != null && tabPages != null)
+        /// <summary>
+        /// Closes a tab (given its content or its header) unless OnTabClosingAsync vetoes it.
+        /// </summary>
+        /// <returns>True if the tab was closed.</returns>
+        public async Task<bool> RequestCloseTabAsync(UIComponent tabPageOrHeader)
+        {
+            if (!TryFindTab(tabPageOrHeader, out var tabPage, out _))
             {
+                return false;
+            }
 
-                // Check if we've been passed a Tab Page 
-                if (tabHeaderLink.TryGetValue(tabPage, out tabHeader))
+            if (OnTabClosingAsync != null && !await OnTabClosingAsync(tabPage))
+            {
+                return false;
+            }
+
+            CloseTab(tabPage);
+            return true;
+        }
+
+        /// <summary>Changes the header shown for an open tab, given its content.</summary>
+        public void SetTabHeader(UIComponent tabPage, object dataContext)
+        {
+            if (!TryFindTab(tabPage, out tabPage, out var tabHeader))
+            {
+                return;
+            }
+
+            var tabPageInternal = tabPages.FirstOrDefault(p => p.Content == tabPage);
+            if (tabPageInternal != null)
+            {
+                tabPageInternal.DataContext = dataContext;
+            }
+
+            tabHeader.DataContext = dataContext;
+            if (tabHeader.Parent != null)
+            {
+                tabHeader.ReInitTemplate(dataContext);
+                tabHeader.StateHasChanged();
+            }
+        }
+
+        // Accepts either a tab's content or its header. Tabs already queued for removal don't count.
+        private bool TryFindTab(UIComponent tabPageOrHeader, out UIComponent tabPage, out UIComponent tabHeader)
+        {
+            foreach (var (page, header) in tabHeaderLink)
+            {
+                if ((page == tabPageOrHeader || header == tabPageOrHeader) && !tabsToRemove.ContainsKey(page))
                 {
-
-                }
-                else
-                {
-                    // We might have been passed a Tab Header
-                    var tabKvp = tabHeaderLink.Where(kvp => kvp.Value == tabPage).FirstOrDefault();
-
-                    if (tabKvp.Value != null)
-                    {
-                        tabPage = tabKvp.Key;
-                        tabHeader = tabKvp.Value;
-
-                    }
-                }
-
-                if (tabHeader != null)
-                {
-                    int index = tabsStackPanel.IndexOfChild(tabHeader);
-
-                    //tabsStackPanel.RemoveChild(tabHeader); // Remove Header from Header Stack Panel
-                    //tabHeaderLink.Remove(tabPage);
-                    tabsToRemove.Add(tabPage, tabHeader);
-
-                    var tabPageInternal = tabPages.Where(p => p.Content == tabPage).FirstOrDefault();
-                    if (tabPageInternal != null)
-                    {
-                        tabPages.Remove(tabPageInternal);
-                    }
-
-                    if (SelectedPage == tabPage || SelectedHeader == tabHeader)
-                    {
-                        SelectedPage = null;
-                        SelectedHeader = null;
-
-                        contentPanel.RemoveAllChildren();
-
-                        if (index > 0)
-                        {
-                            index--;
-                        }
-                        else if (tabsStackPanel.Children.Count() > 1)
-                        {
-                            index++;
-                        }
-
-                        if (tabsStackPanel.Children.Count() > 1)
-                        {
-                            SetActiveTab(tabsStackPanel.Children.ElementAt(index));
-                        }
-
-                    }
-
+                    tabPage = page;
+                    tabHeader = header;
+                    return true;
                 }
             }
 
+            tabPage = null;
+            tabHeader = null;
+            return false;
+        }
+
+        public void CloseTab(UIComponent tabPageOrHeader)
+        {
+            if (!TryFindTab(tabPageOrHeader, out var tabPage, out var tabHeader))
+            {
+                return;
+            }
+
+            // Header removal is deferred: this can run while the headers are being enumerated.
+            tabsToRemove.Add(tabPage, tabHeader);
+            if (initialPage == tabPage) initialPage = null;
+            tabPages.RemoveAll(p => p.Content == tabPage);
+
+            if (SelectedPage == tabPage || SelectedHeader == tabHeader)
+            {
+                SelectedPage = null;
+                SelectedHeader = null;
+
+                contentPanel?.RemoveAllChildren();
+
+                // Activate the nearest tab that's staying open - to the left first, then the right.
+                var headers = tabsStackPanel?.Children;
+                int index = tabsStackPanel?.IndexOfChild(tabHeader) ?? -1;
+                if (index >= 0)
+                {
+                    var nearest = headers.Take(index).Reverse().Concat(headers.Skip(index + 1))
+                        .FirstOrDefault(h => !tabsToRemove.ContainsValue(h));
+                    if (nearest != null)
+                    {
+                        SetActiveTab(nearest);
+                    }
+                }
+            }
+
+            // Closing from code (not a click on a header) has no input event to flush the queue
+            // afterwards, which used to leave a dead header behind until the next click.
+            var uiManager = ParentWindow?.Context?.Game?.Services.GetService<UIManager>();
+            if (uiManager != null)
+            {
+                uiManager.QueueOnMainThread(ProcessTabsActions);
+            }
+            else
+            {
+                ProcessTabsActions();
+            }
+        }
+
+        // Only the selected page is attached to contentPanel, so the others need disposing here.
+        public override void Dispose()
+        {
+            foreach (var page in tabHeaderLink.Keys)
+            {
+                if (page != SelectedPage && !tabsToRemove.ContainsKey(page))
+                {
+                    page.Dispose();
+                }
+            }
+
+            base.Dispose();
         }
 
 
@@ -347,16 +440,11 @@ namespace Blade.MG.UI.Controls
 
         public void SetActiveTab(string tabId)
         {
-            var tabPages = DataContext as List<TabPageInternal>;
-            if (tabPages != null)
+            var tabPage = tabPages.FirstOrDefault(p => p.Id == tabId);
+            if (tabPage != null)
             {
-                var tabpage = tabPages.Where(p => p.Id == tabId).FirstOrDefault();
-                if (tabpage != null)
-                {
-                    SetActiveTab(tabpage.Content);
-                }
+                SetActiveTab(tabPage.Content);
             }
-
         }
 
         public void SetActiveTab(UIComponent tabPage)
@@ -412,16 +500,20 @@ namespace Blade.MG.UI.Controls
             // Remove tabs queued for removal
             if (tabsToRemove.Count > 0)
             {
-                foreach (var tab in tabsToRemove)
-                {
-                    var tabPage = tab.Key;
-                    var tabHeader = tab.Value;
+                var removed = tabsToRemove.ToArray();
+                tabsToRemove.Clear();
 
-                    tabsStackPanel.RemoveChild(tabHeader); // Remove Header from Header Stack Panel
+                foreach (var (tabPage, tabHeader) in removed)
+                {
+                    tabsStackPanel?.RemoveChild(tabHeader); // Remove Header from Header Stack Panel
                     tabHeaderLink.Remove(tabPage);
+                    tabHeader.Dispose();
                 }
 
-                tabsToRemove.Clear();
+                foreach (var (tabPage, _) in removed)
+                {
+                    OnTabClosed?.Invoke(tabPage);
+                }
             }
         }
 
