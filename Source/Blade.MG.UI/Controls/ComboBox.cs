@@ -590,6 +590,17 @@ namespace Blade.MG.UI.Controls
                 }
             }
 
+            // The same for what's typed
+            public override async Task HandleTextInputAsync(UIWindow uiWindow, UITextInputEvent uiEvent)
+            {
+                await base.HandleTextInputAsync(this, uiEvent);
+
+                if (!uiEvent.Handled && parentCombo.ParentWindow != null)
+                {
+                    await parentCombo.HandleTextInputAsync(parentCombo.ParentWindow, uiEvent);
+                }
+            }
+
             public override async Task HandleMouseClickEventAsync(UIWindow uiWindow, UIClickEvent uiEvent)
             {
                 // Let normal handling run first (ListView should set its SelectedItem)

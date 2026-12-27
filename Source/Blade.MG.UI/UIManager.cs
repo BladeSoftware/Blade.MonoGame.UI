@@ -131,6 +131,7 @@ namespace Blade.MG.UI
             this.game = game;
 
             instances.Add(new WeakReference<UIManager>(this));
+            ListenForText();
         }
 
         private void RefreshTheme(UITheme theme)
@@ -169,7 +170,7 @@ namespace Blade.MG.UI
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"Error processing main thread action: {ex.Message}");
+                    ReportError("processing main thread action", ex);
                 }
             }
         }
@@ -447,6 +448,18 @@ namespace Blade.MG.UI
 
         //}
 
+        /// <summary>
+        /// Raised when something fails that has nowhere to throw to, e.g. a control's click handler. The app
+        /// carries on. Says what was being done, and what went wrong. Can be raised on any thread.
+        /// </summary>
+        public static event Action<string, Exception> ErrorOccurred;
+
+        internal static void ReportError(string doing, Exception exception)
+        {
+            Debug.WriteLine($"Error {doing}: {exception}");
+            ErrorOccurred?.Invoke(doing, exception);
+        }
+
         // Input handlers are async so control event handlers can await things like modal
         // dialogs (e.g. ModalBase.ShowAsync / Menu.ShowAsync), which by design stay pending
         // across many frames until the user interacts with the modal - the game loop keeps
@@ -469,7 +482,7 @@ namespace Blade.MG.UI
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"Error processing {handlerName} input: {ex}");
+                ReportError($"processing {handlerName} input", ex);
                 return;
             }
 
@@ -477,7 +490,7 @@ namespace Blade.MG.UI
             {
                 if (task.IsFaulted)
                 {
-                    Debug.WriteLine($"Error processing {handlerName} input: {task.Exception?.InnerException?.Message}");
+                    ReportError($"processing {handlerName} input", task.Exception.InnerException);
                 }
 
                 return;
@@ -487,7 +500,7 @@ namespace Blade.MG.UI
             // let it continue on its own; just make sure a fault isn't silently swallowed.
             task.ContinueWith(t =>
             {
-                Debug.WriteLine($"Error processing {handlerName} input: {t.Exception?.InnerException?.Message}");
+                ReportError($"processing {handlerName} input", t.Exception.InnerException);
             }, TaskContinuationOptions.OnlyOnFaulted);
         }
 
@@ -536,6 +549,7 @@ namespace Blade.MG.UI
             // state (hover, focus, scroll offsets, etc.) for the common case where handling
             // completes synchronously (see RunInputHandler for the modal-dialog exception).
             RunInputHandler(() => HandleKeyboardInputAsync(eventLockedWindow, eventLockedControl, true, gameTime), "keyboard");
+            RunInputHandler(() => HandleTextInputAsync(eventLockedWindow), "text"); // Before a dialog that a key opened could get it
             RunInputHandler(() => HandleMouseInputAsync(eventLockedWindow, eventLockedControl, true, gameTime), "mouse");
             RunInputHandler(() => HandleTouchInputAsync(eventLockedWindow, eventLockedControl, true, gameTime), "touch");
             RunInputHandler(() => HandleGamePadInputAsync(eventLockedWindow, eventLockedControl, true, gameTime), "gamepad");
@@ -744,6 +758,7 @@ namespace Blade.MG.UI
         public override void Dispose()
         {
             base.Dispose();
+            StopListeningForText();
 
             // Image controls need to dispose of their Texture2D images
             // Possibly other controls as well

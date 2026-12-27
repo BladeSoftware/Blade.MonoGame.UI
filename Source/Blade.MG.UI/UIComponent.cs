@@ -1520,7 +1520,12 @@ namespace Blade.MG.UI
                 return;
             }
 
+            await PropagateToChildrenAsync(uiEvent, action);
+        }
 
+        /// <summary>Like PropagateAsync, but also reaches the children while events are locked to a control.</summary>
+        private async Task PropagateToChildrenAsync(UIEvent uiEvent, Func<UIComponent, Task> action)
+        {
             foreach (UIComponent child in PrivateControls)
             {
                 if (child != null)
@@ -1624,9 +1629,16 @@ namespace Blade.MG.UI
         public virtual Task HandleKeyPressAsync(UIWindow uiWindow, UIKeyEvent uiEvent) =>
             DispatchEventAsync(uiWindow, uiEvent, (component, w, e) => component.HandleKeyPressAsync(w, e));
 
+        /// <summary>Text was typed. Only for the control that has focus.</summary>
+        public virtual Task HandleTextInputAsync(UIWindow uiWindow, UITextInputEvent uiEvent) =>
+            DispatchEventAsync(uiWindow, uiEvent, (component, w, e) => component.HandleTextInputAsync(w, e));
+
         public virtual async Task HandleFocusChangedEventAsync(UIWindow uiWindow, UIFocusChangedEvent uiEvent)
         {
-            await PropagateAsync(uiEvent, uiWindow, async (component) => { await component?.HandleFocusChangedEventAsync(uiWindow, uiEvent); });
+            // Not input, so an event lock doesn't apply. Pressing the mouse on a text box locks events to
+            // it before the previous control loses focus. Sent to the text box instead, that left the
+            // previous control's children (e.g. a tree node's rename box) focused and taking its keys.
+            await PropagateToChildrenAsync(uiEvent, async (component) => { await component.HandleFocusChangedEventAsync(uiWindow, uiEvent); });
 
             HasFocus = uiEvent.Focused;
         }
@@ -1635,9 +1647,11 @@ namespace Blade.MG.UI
         {
             bool outerGate = uiEvent.ForcePropagation || ContainsScreenPoint(new Point(uiEvent.X, uiEvent.Y));
 
-            if (outerGate)
+            if (outerGate && !uiEvent.Handled)
             {
-                await PropagateAsync(uiEvent, uiWindow, async (component) =>
+                // Not input either, so as with focus, an event lock doesn't apply. Dragging out of a text
+                // box used to leave the controls inside it hovered, until the mouse came back to it.
+                await PropagateToChildrenAsync(uiEvent, async (component) =>
                 {
                     if (component != null)
                     {

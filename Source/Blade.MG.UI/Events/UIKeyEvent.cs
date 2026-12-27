@@ -5,7 +5,15 @@ namespace Blade.MG.UI.Events
     public class UIKeyEvent : UIEvent
     {
         public Keys Key;
+
+        /// <summary>What the key types on a US keyboard, or null if that's nothing.</summary>
         public string KeyChar;
+
+        /// <summary>
+        /// Whether what was really typed is sent separately, as a UITextInputEvent. If so, KeyChar only says
+        /// that this is a key for typing, and mustn't be typed as well.
+        /// </summary>
+        public bool IsTextSentSeparately;
 
         public bool Shift;
         public bool LeftShift;

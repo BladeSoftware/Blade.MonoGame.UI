@@ -23,17 +23,18 @@ namespace Blade.MG.UI
 
             if (eventLockedWindow != null)
             {
-                // Check if the mouse has moved off of a control it was previously hovering over
-                UIComponent component = eventLockedWindow.hover.Where(p => p == eventLockedWindow.EventLockedControl).FirstOrDefault();
-                if (component == null ||
-                    component.Visible.Value != Components.Visibility.Visible ||
-                    component.ParentWindow?.Visible?.Value != Components.Visibility.Visible ||
-                    !component.ContainsScreenPoint(InputManager.Mouse.Position))
+                // Nothing new is hovered while events are locked, but the mouse can still leave what it was
+                // over. That can also be a control inside the locked one.
+                foreach (UIComponent component in HoverIterator)
                 {
-                    eventLockedWindow.hover.Remove(component);
-                    await eventLockedWindow.RaiseHoverLeaveEventAsync(component, eventLockedWindow);
+                    if (component.Visible.Value != Components.Visibility.Visible ||
+                        component.ParentWindow?.Visible?.Value != Components.Visibility.Visible ||
+                        !component.ContainsScreenPoint(InputManager.Mouse.Position))
+                    {
+                        component.ParentWindow.hover.Remove(component);
+                        await component.ParentWindow.RaiseHoverLeaveEventAsync(component, component.ParentWindow);
+                    }
                 }
-
             }
             else
             {

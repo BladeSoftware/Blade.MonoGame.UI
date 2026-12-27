@@ -187,7 +187,7 @@ namespace Blade.MG.UI.Controls
         internal void RequestCloseTab(UIComponent tabPageOrHeader)
         {
             RequestCloseTabAsync(tabPageOrHeader).ContinueWith(
-                t => Debug.WriteLine($"Error closing tab: {t.Exception?.InnerException}"),
+                t => UIManager.ReportError("closing a tab", t.Exception.InnerException),
                 CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
         }
 

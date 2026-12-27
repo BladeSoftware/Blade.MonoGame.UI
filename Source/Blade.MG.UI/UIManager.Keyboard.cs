@@ -30,7 +30,7 @@ namespace Blade.MG.UI
                 // If the Key was Down on the last check and now it's Up, then the user has released it
                 if (!InputManager.Keyboard.IsKeyDown(key))
                 {
-                    var uiEvent = new UIKeyEvent(InputManager.Keyboard.KeyboardState) { Key = key, KeyChar = KeyboardMapping.Keyboard.GetChar(key, InputManager.Keyboard.KeyboardState) };
+                    var uiEvent = new UIKeyEvent(InputManager.Keyboard.KeyboardState) { Key = key, KeyChar = KeyboardMapping.Keyboard.GetChar(key, InputManager.Keyboard.KeyboardState), IsTextSentSeparately = hasTextInput };
 
                     await DispatchEventAsync(eventLockedWindow, null, async (uiWindow) => { await uiWindow.HandleKeyUpAsync(uiWindow, uiEvent); });
 
@@ -52,7 +52,7 @@ namespace Blade.MG.UI
                 if (!InputManager.Keyboard.LastKeyboardState.IsKeyDown(key))
                 {
 
-                    var uiEvent = new UIKeyEvent(InputManager.Keyboard.KeyboardState) { Key = key, KeyChar = KeyboardMapping.Keyboard.GetChar(key, InputManager.Keyboard.KeyboardState) };
+                    var uiEvent = new UIKeyEvent(InputManager.Keyboard.KeyboardState) { Key = key, KeyChar = KeyboardMapping.Keyboard.GetChar(key, InputManager.Keyboard.KeyboardState), IsTextSentSeparately = hasTextInput };
                     await DispatchEventAsync(eventLockedWindow, null, async (uiWindow) => { await uiWindow.HandleKeyDownAsync(uiWindow, uiEvent); });
 
                     repeatKey = key;

@@ -339,13 +339,40 @@ namespace Blade.MG.UI.Controls
             // Handle keyboard input if this control has focus (matches CheckBox.ActivateAsync's
             // own IsEnabled guard - a disabled field can still incidentally hold focus/hover
             // since neither is blocked at the hit-test level, but shouldn't accept edits).
-            if (!uiEvent.Handled && HasFocus.Value && IsEnabled.Value)
+            if (!uiEvent.Handled && HasFocus.Value && IsEnabled.Value && IsShown())
             {
                 await HandleKeyAsync(uiWindow, uiEvent);
             }
 
             // Propagate to children
             await base.HandleKeyPressAsync(uiWindow, uiEvent);
+        }
+
+        public override async Task HandleTextInputAsync(UIWindow uiWindow, UITextInputEvent uiEvent)
+        {
+            if (!uiEvent.Handled && HasFocus.Value && IsEnabled.Value && IsShown())
+            {
+                foreach (char character in uiEvent.Text)
+                {
+                    AddChar(character.ToString());
+                }
+                uiEvent.Handled = true;
+            }
+
+            await base.HandleTextInputAsync(uiWindow, uiEvent);
+        }
+
+        // A hidden text box can have focus too, e.g. a tree node's rename box when the node has focus
+        private bool IsShown()
+        {
+            for (UIComponent component = this; component != null; component = component.Parent)
+            {
+                if (component.Visible.Value != Visibility.Visible)
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private async Task HandleKeyAsync(UIWindow uiWindow, UIKeyEvent uiEvent)
@@ -392,8 +419,9 @@ namespace Blade.MG.UI.Controls
             }
 
             // Clipboard / select-all shortcuts. Checked before KeyChar, since GetChar() maps
-            // letter keys to a character regardless of whether Ctrl is also held.
-            if (uiEvent.Ctrl)
+            // letter keys to a character regardless of whether Ctrl is also held. Not for AltGr, which
+            // is Ctrl+Alt: e.g. AltGr+A, C and X are letters on a Polish keyboard.
+            if (uiEvent.Ctrl && !uiEvent.Alt)
             {
                 switch (uiEvent.Key)
                 {
@@ -423,7 +451,10 @@ namespace Blade.MG.UI.Controls
             // AltGr, which does type characters on some keyboard layouts.
             if (uiEvent.KeyChar != null && (!uiEvent.Ctrl || uiEvent.Alt))
             {
-                AddChar(uiEvent.KeyChar);
+                if (!uiEvent.IsTextSentSeparately)
+                {
+                    AddChar(uiEvent.KeyChar);
+                }
                 uiEvent.Handled = true;
                 return;
             }

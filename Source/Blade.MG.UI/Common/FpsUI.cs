@@ -159,7 +159,8 @@ namespace Blade.MG.UI.Common
 
         public override Task HandleKeyPressAsync(UIWindow uiWindow, UIKeyEvent uiEvent)
         {
-            if (uiEvent.Key == Microsoft.Xna.Framework.Input.Keys.OemTilde)
+            // It's a letter on some keyboards, e.g. German
+            if (uiEvent.Key == Microsoft.Xna.Framework.Input.Keys.OemTilde && Game.Services.GetService<UIManager>()?.IsEditingText != true)
             {
                 if (Visible.Value == Visibility.Visible)
                 {
