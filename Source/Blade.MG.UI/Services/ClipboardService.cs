@@ -6,9 +6,10 @@ namespace Blade.MG.UI.Services
     /// Minimal text clipboard access for controls like TextBox.
     /// On Windows, talks to the OS clipboard directly via user32.dll/kernel32.dll, which -
     /// unlike System.Windows.Forms.Clipboard - does not require the calling thread to be STA,
-    /// so it's safe to call from a game's main loop. On other platforms (or if the Windows
-    /// clipboard call fails for any reason), falls back to an in-process clipboard so
-    /// cut/copy/paste still work within the app, just without OS-level integration.
+    /// so it's safe to call from a game's main loop. On Linux and macOS it goes through SDL (see
+    /// SdlClipboard). On other platforms (or if the clipboard call fails for any reason), falls
+    /// back to an in-process clipboard so cut/copy/paste still work within the app, just without
+    /// OS-level integration.
     /// </summary>
     public static class ClipboardService
     {
@@ -29,6 +30,11 @@ namespace Blade.MG.UI.Services
                 {
                     // Fall through to the in-process fallback below.
                 }
+            }
+
+            else if (UsesSdl && SdlClipboard.TrySetText(text))
+            {
+                return;
             }
 
             fallbackClipboard = text;
@@ -52,8 +58,15 @@ namespace Blade.MG.UI.Services
                 }
             }
 
+            else if (UsesSdl)
+            {
+                return SdlClipboard.GetText() ?? fallbackClipboard;
+            }
+
             return fallbackClipboard;
         }
+
+        private static bool UsesSdl => OperatingSystem.IsLinux() || OperatingSystem.IsMacOS();
 
         // ---=== Windows clipboard (user32.dll / kernel32.dll) ===---
 

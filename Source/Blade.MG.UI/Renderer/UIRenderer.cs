@@ -501,7 +501,11 @@ namespace Blade.MG.UI.Renderer
 
                 case VerticalAlignmentType.Center:
                 case VerticalAlignmentType.Stretch:
-                    y = (rectangle.Top + rectangle.Bottom) / 2 - ((int)textSizeA.Y + otherLines) / 2;
+                    // Capitals look best in the middle, but where that's tight the tails of letters like g
+                    // would be below the rectangle, and cut off
+                    y = Math.Min(
+                        (rectangle.Top + rectangle.Bottom) / 2 - ((int)textSizeA.Y + otherLines) / 2,
+                        rectangle.Bottom - (int)MathF.Ceiling(textSizeB.Y) - otherLines);
                     if (y < rectangle.Top)
                     {
                         y = rectangle.Top;

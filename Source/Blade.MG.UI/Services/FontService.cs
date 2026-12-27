@@ -1,4 +1,5 @@
 ﻿using FontStashSharp;
+using Microsoft.Xna.Framework;
 using System.Text.Json.Serialization;
 
 namespace Blade.MG.UI.Services
@@ -28,7 +29,21 @@ namespace Blade.MG.UI.Services
         /// <param name="fontFile"></param>
         public static void RegisterFont(string fontName, string fontFile, bool makeDefaultFont = false)
         {
-            RegisterFont(fontName, File.ReadAllBytes(fontFile), makeDefaultFont);
+            RegisterFont(fontName, ReadFontFile(fontFile), makeDefaultFont);
+        }
+
+        private static byte[] ReadFontFile(string fontFile)
+        {
+            if (File.Exists(fontFile) || Path.IsPathRooted(fontFile))
+            {
+                return File.ReadAllBytes(fontFile);
+            }
+
+            // On Android, content is inside the app's package and not a file
+            using var stream = TitleContainer.OpenStream(fontFile);
+            using var data = new MemoryStream();
+            stream.CopyTo(data);
+            return data.ToArray();
         }
 
         /// <summary>
@@ -60,6 +75,31 @@ namespace Blade.MG.UI.Services
             if (makeDefaultFont)
             {
                 DefaultFontName = fontName;
+            }
+        }
+
+        // Built into this library. Read once, since every window asks for them.
+        private static readonly Lazy<byte[][]> fallbackFonts = new(() =>
+            new[] { "NotoSansHebrew-Regular.ttf", "NotoSansArabic-Regular.ttf" }.Select(ReadBuiltInFont).ToArray());
+
+        private static byte[] ReadBuiltInFont(string name)
+        {
+            using var stream = typeof(FontService).Assembly.GetManifestResourceStream(name);
+            using var data = new MemoryStream();
+            stream.CopyTo(data);
+            return data.ToArray();
+        }
+
+        /// <summary>
+        /// Adds Hebrew and Arabic letters to a font, for text it has no letters for itself. The "Default" font
+        /// already has them. They're still drawn from left to right, and Arabic ones aren't joined: see
+        /// docs/right-to-left-plan.md.
+        /// </summary>
+        public static void RegisterFallbackFonts(string fontName)
+        {
+            foreach (byte[] font in fallbackFonts.Value)
+            {
+                RegisterFont(fontName, font);
             }
         }
 

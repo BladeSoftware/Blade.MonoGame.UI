@@ -369,8 +369,8 @@ namespace Blade.MG.UI.Controls
 
 
             // Divide the remaining space between the Star columns/rows
-            columnMeasurer.MeasureStar(Math.Max(ActualWidth - usedWidth, 0));
-            rowMeasurer.MeasureStar(Math.Max(ActualHeight - usedHeight, 0));
+            columnMeasurer.MeasureStar(Math.Max(ActualWidth - Padding.Value.Horizontal - usedWidth, 0));
+            rowMeasurer.MeasureStar(Math.Max(ActualHeight - Padding.Value.Vertical - usedHeight, 0));
 
 
             for (int i = 0; i < columns.Count; i++)
@@ -391,40 +391,6 @@ namespace Blade.MG.UI.Controls
                 child.Arrange(context, GetChildBoundingBox(context, child), FinalRect);
             }
 
-
-            FinalRect = new Rectangle((int)Left, (int)Top, (int)ActualWidth, (int)ActualHeight);
-
-            // TODO: Removed padding as it appears to be doubling up - needs investigation
-            // Add padding to get content area 
-            //int left = FinalRect.Left + Padding.Value.Left;
-            //int top = FinalRect.Top + Padding.Value.Top;
-            //int right = FinalRect.Right - Padding.Value.Right;
-            //int bottom = FinalRect.Bottom - Padding.Value.Bottom;
-
-            int left = FinalRect.Left;
-            int top = FinalRect.Top;
-            int right = FinalRect.Right;
-            int bottom = FinalRect.Bottom;
-
-            if (left < FinalRect.Left) left = FinalRect.Left;
-            if (left > FinalRect.Right) left = FinalRect.Right;
-            if (right < FinalRect.Left) right = FinalRect.Left;
-            if (right > FinalRect.Right) right = FinalRect.Right;
-            if (top < FinalRect.Top) top = FinalRect.Top;
-            if (top > FinalRect.Bottom) top = FinalRect.Bottom;
-            if (bottom < FinalRect.Top) bottom = FinalRect.Top;
-            if (bottom > FinalRect.Bottom) bottom = FinalRect.Bottom;
-
-            int width = right - left;// + 1;
-            int height = bottom - top;// + 1;
-
-            if (width < 0) width = 0;
-            if (height < 0) height = 0;
-
-            //finalContentRect = finalRect;
-            FinalContentRect = new Rectangle(left, top, width, height);
-            //clippingRect = Rectangle.Intersect(layoutBounds, finalRect);
-
         }
 
         /// <summary>
@@ -442,9 +408,9 @@ namespace Blade.MG.UI.Controls
             int row = GetRow(child);
             int rowSpan = GetRowSpan(child);
 
-            float x = 0; // Padding.Value.Left;
+            float x = Padding.Value.Left;
             float w = 0;
-            float y = 0; // Padding.Value.Top;
+            float y = Padding.Value.Top;
             float h = 0;
 
             for (int i = 0; i < col; i++)

@@ -1,4 +1,5 @@
 using Blade.MG.Input;
+using Blade.MG.UI.Controls;
 using Blade.MG.UI.Events;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
@@ -10,8 +11,10 @@ namespace Blade.MG.UI
         private enum GamePadNavDirection
         {
             None,
-            Next,
-            Previous
+            Up,
+            Down,
+            Left,
+            Right
         }
 
         private GamePadNavDirection repeatNavDirection = GamePadNavDirection.None;
@@ -36,13 +39,12 @@ namespace Blade.MG.UI
             // --- Focus navigation: D-Pad (or left stick, treated as a virtual D-Pad) moves
             // focus through IsTabStop controls in TabIndex order, same as Tab/Shift+Tab on a
             // keyboard (see UIWindow.HandleTabNext/HandleTabPrevious).
-            bool nextHeld = gamePad.DPad.Down.IsDown || gamePad.DPad.Right.IsDown ||
-                gamePad.IsButtonDown(Buttons.LeftThumbstickDown) || gamePad.IsButtonDown(Buttons.LeftThumbstickRight);
-
-            bool previousHeld = gamePad.DPad.Up.IsDown || gamePad.DPad.Left.IsDown ||
-                gamePad.IsButtonDown(Buttons.LeftThumbstickUp) || gamePad.IsButtonDown(Buttons.LeftThumbstickLeft);
-
-            GamePadNavDirection navDirection = nextHeld ? GamePadNavDirection.Next : (previousHeld ? GamePadNavDirection.Previous : GamePadNavDirection.None);
+            GamePadNavDirection navDirection =
+                gamePad.DPad.Down.IsDown || gamePad.IsButtonDown(Buttons.LeftThumbstickDown) ? GamePadNavDirection.Down
+                : gamePad.DPad.Right.IsDown || gamePad.IsButtonDown(Buttons.LeftThumbstickRight) ? GamePadNavDirection.Right
+                : gamePad.DPad.Up.IsDown || gamePad.IsButtonDown(Buttons.LeftThumbstickUp) ? GamePadNavDirection.Up
+                : gamePad.DPad.Left.IsDown || gamePad.IsButtonDown(Buttons.LeftThumbstickLeft) ? GamePadNavDirection.Left
+                : GamePadNavDirection.None;
 
             if (navDirection == GamePadNavDirection.None)
             {
@@ -86,12 +88,42 @@ namespace Blade.MG.UI
             if (gamePad.IsButtonPressed(Buttons.A))
             {
                 UIComponent focused = GetFocusedComponent(eventLockedWindow);
+                if (focused is TextEntryControl textEntry && OnScreenKeyboard.IsNeededForGamePad)
+                {
+                    await textEntry.EditOnScreenAsync(keepFocus: true);
+                    return;
+                }
+
                 if (focused is UIComponentEvents focusedEvents)
                 {
                     Point center = focused.FinalRect.Center;
                     var uiActivateEvent = new UIClickEvent { X = center.X, Y = center.Y };
 
                     await focusedEvents.ActivateAsync(focused.ParentWindow, uiActivateEvent);
+                }
+            }
+
+            if (TopModalWindow is OnScreenKeyboard keyboard)
+            {
+                if (gamePad.IsButtonPressed(Buttons.X))
+                {
+                    keyboard.Backspace();
+                }
+                if (gamePad.IsButtonPressed(Buttons.Y))
+                {
+                    keyboard.ToggleShift();
+                }
+                if (gamePad.IsButtonPressed(Buttons.LeftShoulder))
+                {
+                    keyboard.MoveCursor(-1);
+                }
+                if (gamePad.IsButtonPressed(Buttons.RightShoulder))
+                {
+                    keyboard.MoveCursor(1);
+                }
+                if (gamePad.IsButtonPressed(Buttons.Start))
+                {
+                    keyboard.Accept();
                 }
             }
 
@@ -109,15 +141,24 @@ namespace Blade.MG.UI
 
         private async Task NavigateFocusAsync(UIWindow eventLockedWindow, GamePadNavDirection direction)
         {
-            if (direction == GamePadNavDirection.Next)
+            if (TopModalWindow is OnScreenKeyboard keyboard)
+            {
+                // The only one where up and down matter
+                await keyboard.MoveFocusAsync(
+                    direction == GamePadNavDirection.Right ? 1 : direction == GamePadNavDirection.Left ? -1 : 0,
+                    direction == GamePadNavDirection.Down ? 1 : direction == GamePadNavDirection.Up ? -1 : 0);
+            }
+            else if (direction is GamePadNavDirection.Down or GamePadNavDirection.Right)
             {
                 await DispatchEventAsync(eventLockedWindow, null, async (uiWindow) => { await uiWindow.HandleTabNext(); });
             }
-            else if (direction == GamePadNavDirection.Previous)
+            else if (direction is GamePadNavDirection.Up or GamePadNavDirection.Left)
             {
                 await DispatchEventAsync(eventLockedWindow, null, async (uiWindow) => { await uiWindow.HandleTabPrevious(); });
             }
         }
+
+        private UIWindow TopModalWindow => uiWindows.Values.LastOrDefault(w => w.IsModal);
 
         // Same modal-priority ordering DispatchEventAsync uses elsewhere: a topmost modal
         // window owns focus/input exclusively, otherwise search all windows in reverse z-order.

@@ -4,6 +4,7 @@ using Blade.MG.UI.Events;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using MonoGame.Framework.Utilities;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace Blade.MG.UI
@@ -23,7 +24,7 @@ namespace Blade.MG.UI
         {
             if (hasTextInput && game?.Window != null)
             {
-                game.Window.TextInput += OnTextInput;
+                AddTextInput();
             }
         }
 
@@ -31,9 +32,17 @@ namespace Blade.MG.UI
         {
             if (hasTextInput && game?.Window != null)
             {
-                game.Window.TextInput -= OnTextInput;
+                RemoveTextInput();
             }
         }
+
+        // MonoGame for phones doesn't have this event, and a method that mentions it can't even be called there.
+        // So these have to stay methods of their own.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void AddTextInput() => game.Window.TextInput += OnTextInput;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void RemoveTextInput() => game.Window.TextInput -= OnTextInput;
 
         private void OnTextInput(object sender, TextInputEventArgs e)
         {

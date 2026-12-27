@@ -19,6 +19,7 @@ namespace Blade.MG.UI.Events
         public bool LeftShift;
         public bool RightShift;
 
+        /// <summary>For shortcuts. On a Mac, Cmd counts as Ctrl.</summary>
         public bool Ctrl;
         public bool LeftCtrl;
         public bool RightCtrl;
@@ -44,7 +45,7 @@ namespace Blade.MG.UI.Events
 
             LeftCtrl = keyboardState.IsKeyDown(Keys.LeftControl);
             RightCtrl = keyboardState.IsKeyDown(Keys.RightControl);
-            Ctrl = LeftCtrl || RightCtrl;
+            Ctrl = IsCtrlDown(keyboardState);
 
             LeftAlt = keyboardState.IsKeyDown(Keys.LeftAlt);
             RightAlt = keyboardState.IsKeyDown(Keys.RightAlt);
@@ -54,5 +55,15 @@ namespace Blade.MG.UI.Events
             NumLock = keyboardState.NumLock;
 
         }
+
+        internal static bool IsMac { get; set; } = OperatingSystem.IsMacOS(); // Tests change it
+
+        /// <summary>What to call the key for shortcuts, e.g. in "Save (Ctrl+S)".</summary>
+        public static string CtrlName => IsMac ? "Cmd" : "Ctrl";
+
+        /// <summary>Whether the key for shortcuts is down: Ctrl, or Cmd on a Mac.</summary>
+        public static bool IsCtrlDown(KeyboardState keyboardState) =>
+            keyboardState.IsKeyDown(Keys.LeftControl) || keyboardState.IsKeyDown(Keys.RightControl)
+            || (IsMac && (keyboardState.IsKeyDown(Keys.LeftWindows) || keyboardState.IsKeyDown(Keys.RightWindows)));
     }
 }

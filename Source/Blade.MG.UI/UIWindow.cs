@@ -83,6 +83,7 @@ namespace Blade.MG.UI
             preRenderContext = null;
 
             FontService.RegisterFont("Default", DefaultFont.Data);
+            FontService.RegisterFallbackFonts("Default");
         }
 
         /// <summary>

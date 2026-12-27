@@ -270,7 +270,7 @@ namespace Blade.MG.UI.Controls
             ClearSelection();
         }
 
-        private void MoveCursor(int direction, bool wordJump, bool extendSelection)
+        internal void MoveCursor(int direction, bool wordJump, bool extendSelection)
         {
             int newPosition;
 
@@ -360,6 +360,46 @@ namespace Blade.MG.UI.Controls
             }
 
             await base.HandleTextInputAsync(uiWindow, uiEvent);
+        }
+
+        // Tapped or clicked
+        public override async Task ActivateAsync(UIWindow uiWindow, UIClickEvent uiEvent)
+        {
+            if (OnScreenKeyboard.IsNeeded)
+            {
+                uiEvent.Handled = true;
+                await EditOnScreenAsync(keepFocus: false);
+                return;
+            }
+
+            await base.ActivateAsync(uiWindow, uiEvent);
+        }
+
+        /// <summary>Lets the user change the text with an on-screen keyboard.</summary>
+        /// <param name="keepFocus">
+        /// For gamepads, which start again from the first control if none has focus. Otherwise the box loses
+        /// focus afterwards, as it does for Enter, which is when apps use the new text.
+        /// </param>
+        internal async Task EditOnScreenAsync(bool keepFocus)
+        {
+            if (!IsEnabled.Value || !IsShown() || ParentWindow == null)
+            {
+                return;
+            }
+
+            string edited = await OnScreenKeyboard.EditAsync(ParentWindow.Game, Value, (this as TextBox)?.Label, MaxLength);
+            if (edited == null)
+            {
+                return;
+            }
+
+            Text.Value = edited;
+            SetCursorPosition(edited.Length, false);
+
+            if (!keepFocus && ParentWindow != null)
+            {
+                await ParentWindow.SetFocusAsync(null);
+            }
         }
 
         // A hidden text box can have focus too, e.g. a tree node's rename box when the node has focus
@@ -471,13 +511,23 @@ namespace Blade.MG.UI.Controls
                     uiEvent.Handled = true;
                     break;
 
+                case Keys.Left when UIKeyEvent.IsMac && uiEvent.Ctrl:
+                    SetCursorPosition(0, uiEvent.Shift);
+                    uiEvent.Handled = true;
+                    break;
+
+                case Keys.Right when UIKeyEvent.IsMac && uiEvent.Ctrl:
+                    SetCursorPosition(Value.Length, uiEvent.Shift);
+                    uiEvent.Handled = true;
+                    break;
+
                 case Keys.Left:
-                    MoveCursor(-1, uiEvent.Ctrl, uiEvent.Shift);
+                    MoveCursor(-1, UIKeyEvent.IsMac ? uiEvent.Alt : uiEvent.Ctrl, uiEvent.Shift);
                     uiEvent.Handled = true;
                     break;
 
                 case Keys.Right:
-                    MoveCursor(1, uiEvent.Ctrl, uiEvent.Shift);
+                    MoveCursor(1, UIKeyEvent.IsMac ? uiEvent.Alt : uiEvent.Ctrl, uiEvent.Shift);
                     uiEvent.Handled = true;
                     break;
 
@@ -493,7 +543,7 @@ namespace Blade.MG.UI.Controls
             }
         }
 
-        private void AddChar(string character)
+        internal void AddChar(string character)
         {
             string value = Value;
 
@@ -514,7 +564,7 @@ namespace Blade.MG.UI.Controls
             ClearSelection();
         }
 
-        private void HandleBackspace()
+        internal void HandleBackspace()
         {
             if (HasSelection)
             {

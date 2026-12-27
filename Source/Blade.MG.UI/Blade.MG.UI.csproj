@@ -26,6 +26,12 @@
     <None Remove="UI\**" />
   </ItemGroup>
 
+  <!-- For letters that the default font doesn't have, see FontService. Their license has to go with them. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Fonts\*.ttf" LogicalName="%(Filename)%(Extension)" />
+    <None Include="Fonts\*-OFL.txt" Pack="True" PackagePath="Fonts\" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Include="..\..\LICENSE">
       <Pack>True</Pack>
@@ -38,9 +44,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="FontStashSharp.MonoGame" Version="1.5.6" />
-    <PackageReference Include="Microsoft.VisualStudio.Threading" Version="18.7.23" />
-    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.4.1" ExcludeAssets="runtime" />
+    <PackageReference Include="FontStashSharp.MonoGame" Version="1.6.2" />
+    <PackageReference Include="Microsoft.VisualStudio.Threading" Version="18.13.4" />
+    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" ExcludeAssets="runtime" />
   </ItemGroup>
 
   <!-- Release builds (e.g. for packing/publishing) consume Blade.MG.Core from NuGet -->
