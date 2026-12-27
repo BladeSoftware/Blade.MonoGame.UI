@@ -8,9 +8,12 @@ namespace Blade.MG.UI
 {
     public partial class UIManager //: GameEntity
     {
+        // How long to hold a key down before it repeats, and how often it repeats after that
+        private static readonly TimeSpan RepeatKeyDelay = TimeSpan.FromMilliseconds(500);
+        private static readonly TimeSpan RepeatKeyInterval = TimeSpan.FromMilliseconds(35);
+
         private Keys repeatKey = Keys.None;
-        private DateTime repeatKeyPressed = DateTime.MaxValue;
-        private bool repeatKeyFirst = true;
+        private DateTime repeatKeyNext = DateTime.MaxValue; // When the key that is held down repeats
         private UIKeyEvent repeatKeyEvent;
 
         private async Task HandleKeyboardInputAsync(UIWindow eventLockedWindow, UIComponent eventLockedControl, bool propagateEvents, GameTime gameTime)
@@ -56,8 +59,7 @@ namespace Blade.MG.UI
                     await DispatchEventAsync(eventLockedWindow, null, async (uiWindow) => { await uiWindow.HandleKeyDownAsync(uiWindow, uiEvent); });
 
                     repeatKey = key;
-                    repeatKeyFirst = true;
-                    repeatKeyPressed = DateTime.Now;
+                    repeatKeyNext = DateTime.Now + RepeatKeyDelay;
                     repeatKeyEvent = uiEvent;
 
                     uiEvent.Handled = false;
@@ -105,22 +107,19 @@ namespace Blade.MG.UI
             // Handle Repeated KeyPress event if user holds the key down
             if (repeatKey != Keys.None)
             {
-                if (repeatKeyFirst)
+                DateTime now = DateTime.Now;
+                if (now >= repeatKeyNext)
                 {
-                    if ((DateTime.Now - repeatKeyPressed).TotalMilliseconds > 500)
+                    // Count from when it was due, so that the rate doesn't depend on the frame rate. Skip repeats that were missed
+                    repeatKeyNext += RepeatKeyInterval;
+                    if (repeatKeyNext < now)
                     {
-                        repeatKeyEvent.Handled = false;
-                        await DispatchEventAsync(eventLockedWindow, null, async (uiWindow) => { await uiWindow.HandleKeyPressAsync(uiWindow, repeatKeyEvent); });
-                        repeatKeyFirst = false;
+                        repeatKeyNext = now;
                     }
-                }
-                else
-                {
-                    if ((DateTime.Now - repeatKeyPressed).TotalMilliseconds > 200)
-                    {
-                        repeatKeyEvent.Handled = false;
-                        await DispatchEventAsync(eventLockedWindow, null, async (uiWindow) => { await uiWindow.HandleKeyPressAsync(uiWindow, repeatKeyEvent); });
-                    }
+
+                    repeatKeyEvent.Handled = false;
+                    repeatKeyEvent.IsRepeat = true;
+                    await DispatchEventAsync(eventLockedWindow, null, async (uiWindow) => { await uiWindow.HandleKeyPressAsync(uiWindow, repeatKeyEvent); });
                 }
             }
         }

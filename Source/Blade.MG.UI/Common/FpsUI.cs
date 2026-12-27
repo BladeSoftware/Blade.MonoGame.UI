@@ -12,8 +12,8 @@ namespace Blade.MG.UI.Common
         public static float ScreenRedawRate = 60f;
         public static float PhysicsRate = 60f;
 
-        private DateTime lastRedawTime = DateTime.Now;
-        private DateTime lastPhysicsTime = DateTime.Now;
+        private readonly FrameRateCounter redrawCounter = new FrameRateCounter();
+        private readonly FrameRateCounter physicsCounter = new FrameRateCounter();
 
 
         //private SpriteFont fontArial;
@@ -40,30 +40,14 @@ namespace Blade.MG.UI.Common
             // Ensure we're always on top
             //UIManager.EnsureTopMost(this);
 
-            var currentTime = DateTime.Now;
-            double elapsed = (currentTime - lastPhysicsTime).Milliseconds;
-            PhysicsRate = PhysicsRate * 0.95f + (float)(1000.0 / elapsed * 0.05);
-            lastPhysicsTime = currentTime;
-
-            if (!float.IsNormal(PhysicsRate))
-            {
-                PhysicsRate = 0f;
-            }
+            PhysicsRate = physicsCounter.Tick();
 
             base.PerformLayout(gameTime);
         }
 
         public override void RenderLayout(GameTime gameTime)
         {
-            var currentTime = DateTime.Now;
-            double elapsed = (currentTime - lastRedawTime).Milliseconds;
-            ScreenRedawRate = ScreenRedawRate * 0.95f + (float)(1000.0 / elapsed * 0.05);
-            lastRedawTime = currentTime;
-
-            if (!float.IsNormal(ScreenRedawRate))
-            {
-                ScreenRedawRate = 0f;
-            }
+            ScreenRedawRate = redrawCounter.Tick();
 
             base.RenderLayout(gameTime);
         }
@@ -160,7 +144,7 @@ namespace Blade.MG.UI.Common
         public override Task HandleKeyPressAsync(UIWindow uiWindow, UIKeyEvent uiEvent)
         {
             // It's a letter on some keyboards, e.g. German
-            if (uiEvent.Key == Microsoft.Xna.Framework.Input.Keys.OemTilde && Game.Services.GetService<UIManager>()?.IsEditingText != true)
+            if (!uiEvent.IsRepeat && uiEvent.Key == Microsoft.Xna.Framework.Input.Keys.OemTilde && Game.Services.GetService<UIManager>()?.IsEditingText != true)
             {
                 if (Visible.Value == Visibility.Visible)
                 {
@@ -169,6 +153,10 @@ namespace Blade.MG.UI.Common
                 }
                 else
                 {
+                    // Frames aren't counted while this is hidden
+                    redrawCounter.Reset();
+                    physicsCounter.Reset();
+
                     Visible.Value = Visibility.Visible;
                     UIManager.RenderControlHitBoxes = true;
                 }

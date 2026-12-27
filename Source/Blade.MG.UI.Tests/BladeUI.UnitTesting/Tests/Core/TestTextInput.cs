@@ -48,6 +48,41 @@ namespace BladeUI.UnitTesting.Tests.Core
             uiManager.PerformLayout();
         }
 
+        private class KeyCounter : EmptyUI
+        {
+            public int Presses;
+
+            public override System.Threading.Tasks.Task HandleKeyPressAsync(UIWindow uiWindow, Blade.MG.UI.Events.UIKeyEvent uiEvent)
+            {
+                Presses++;
+                return System.Threading.Tasks.Task.CompletedTask;
+            }
+        }
+
+        [TestMethod]
+        public void HeldKey_RepeatsAtAFixedRate()
+        {
+            var counter = new KeyCounter();
+            uiManager.AddUI(counter);
+
+            // Many more frames than there are repeats
+            var time = System.Diagnostics.Stopwatch.StartNew();
+            while (time.ElapsedMilliseconds < 450)
+            {
+                Keyboard(Keys.Left);
+            }
+
+            Assert.AreEqual(1, counter.Presses);
+
+            while (time.ElapsedMilliseconds < 1200)
+            {
+                Keyboard(Keys.Left);
+            }
+
+            // The press itself, and 700 ms / 35 ms = 20 repeats
+            Assert.IsTrue(counter.Presses >= 17 && counter.Presses <= 23, $"{counter.Presses} presses");
+        }
+
         // As MonoGame does
         private static void Send(string text)
         {

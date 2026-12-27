@@ -126,7 +126,7 @@ namespace Blade.MG.UI.Common
         public override Task HandleKeyPressAsync(UIWindow uiWindow, UIKeyEvent uiEvent)
         {
             // Toggle overlay with F12
-            if (uiEvent.Key == Microsoft.Xna.Framework.Input.Keys.F12)
+            if (!uiEvent.IsRepeat && uiEvent.Key == Microsoft.Xna.Framework.Input.Keys.F12)
             {
                 Visible.Value = Visible.Value == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
 

@@ -15,6 +15,9 @@ namespace Blade.MG.UI.Events
         /// </summary>
         public bool IsTextSentSeparately;
 
+        /// <summary>Whether this press comes from holding the key down, instead of from pressing it again.</summary>
+        public bool IsRepeat;
+
         public bool Shift;
         public bool LeftShift;
         public bool RightShift;
